@@ -271,6 +271,10 @@ public partial class LessonControlExpanded : LessonControlBase, INotifyPropertyC
 
     private void LessonsServiceOnPostMainTimerTicked(object? sender, EventArgs e)
     {
+        // 课间名称可能在档案设置里被修改，属性通知偶尔会错过，
+        // 这里再刷新一次，缓存保证不会重复创建实例
+        UpdateSubject();
+
         SettingsSource =
             (ILessonControlSettings?)IAttachedSettingsHostService.GetAttachedSettingsByPriority<LessonControlAttachedSettings>(
                 new Guid("58e5b69a-764a-472b-bcf7-003b6a8c7fdf"),

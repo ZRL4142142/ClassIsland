@@ -78,11 +78,29 @@ public class AutomationService : ObservableRecipient, IAutomationService
         // 注意：以下代码在安全模式下不会运行。
 
         LastActionRunTime = ExactTimeService.GetCurrentLocalDateTime();
+        _tickTime = LastActionRunTime;
+        LessonsService.PreMainTimerTicked += LessonsServiceOnPreMainTimerTicked;
         LessonsService.PostMainTimerTicked += LessonsServiceOnPostMainTimerTicked;
         RulesetService.StatusUpdated += RulesetServiceOnStatusUpdated;
     }
 
 #region 时间点行动
+
+    /// <summary>
+    /// 本轮计时器的时间快照。
+    /// </summary>
+    /// <remarks>
+    /// 课程服务在 <see cref="ILessonsService.PreMainTimerTicked"/> 之后才会加载当天课表，
+    /// 而课表加载与这里的行动区间判断必须使用同一个时间快照，
+    /// 否则一次 tick 跨过午夜时，会用今天的课表去执行昨天的行动区间（或反之）。
+    /// 这里在课表加载之前取好时间戳，保证它不会晚于课表所使用的日期。
+    /// </remarks>
+    private DateTime _tickTime;
+
+    private void LessonsServiceOnPreMainTimerTicked(object? sender, EventArgs e)
+    {
+        _tickTime = ExactTimeService.GetCurrentLocalDateTime();
+    }
 
     /// <summary>
     /// 时间点行动：自动触发行动。
@@ -91,7 +109,7 @@ public class AutomationService : ObservableRecipient, IAutomationService
     {
         if (!ProfileService.IsCurrentProfileTrusted) return;
 
-        var currentTime = ExactTimeService.GetCurrentLocalDateTime();
+        var currentTime = _tickTime;
         var lastRunTime = LastActionRunTime;
         var lastTimeOfDay = lastRunTime.TimeOfDay;
         var currentTimeOfDay = currentTime.TimeOfDay;
