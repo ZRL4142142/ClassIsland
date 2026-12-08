@@ -166,8 +166,9 @@ public class ConfigureFileHelper
     public static IDictionary<TKey, TValue> MergeDictionary<TKey, TValue>(IDictionary<TKey, TValue> raw,
         IDictionary<TKey, TValue> diffBase, IDictionary<TKey, TValue> diffNew)
     {
-        // 需要从 raw 中移除的是「基准字典里有、而新字典里已经没有」的键
-        var rm = (from i in diffBase.Keys where !diffNew.ContainsKey(i) select i).ToList();
+        // 保持上游原有的合并语义：只移除「本次新增但基准中没有」的键，
+        // 不删除本地已有但服务端已下发的键，避免在集控下发子集时误删本地数据
+        var rm = (from i in diffNew.Keys where !diffBase.Keys.Contains(i) select i).ToList();
         rm.ForEach(i => raw.Remove(i));
         foreach (var i in diffNew)
         {

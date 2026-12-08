@@ -112,10 +112,38 @@ public class SyncDictionaryList<TKey, TValue> : INotifyPropertyChanged where TKe
             switch (e.Action)
             {
                 case NotifyCollectionChangedAction.Add:
-                    AddItemsToDictionary(e.NewItems);
+                    if (e.NewItems == null)
+                    {
+                        break;
+                    }
+                    foreach (var i in e.NewItems)
+                    {
+                        if (DefaultValue != null && Equals(i, DefaultValue.Value))
+                        {
+                            continue;
+                        }
+                        _dictionary[_newKey()] = (TValue)i;
+                    }
                     break;
                 case NotifyCollectionChangedAction.Remove:
-                    RemoveItemsFromDictionary(e.OldItems);
+                    if (e.OldItems == null)
+                    {
+                        break;
+                    }
+                    foreach (var i in e.OldItems)
+                    {
+                        if (DefaultValue != null && Equals(i, DefaultValue.Value))
+                        {
+                            continue;
+                        }
+                        foreach (var k in _dictionary.Where(k => k.Value?.Equals(i) ?? false))
+                        {
+                            _dictionary.Remove(k.Key);
+                            break;
+                        }
+                    }
+
+                    //Subjects = ConfigureFileHelper.CopyObject(Subjects);
                     break;
                 case NotifyCollectionChangedAction.Replace:
                 case NotifyCollectionChangedAction.Move:
@@ -128,72 +156,6 @@ public class SyncDictionaryList<TKey, TValue> : INotifyPropertyChanged where TKe
         finally
         {
             _isProcessing = false;
-        }
-    }
-
-    /// <summary>
-    /// 把列表中新增的项同步到字典。
-    /// </summary>
-    private void AddItemsToDictionary(System.Collections.IList? items)
-    {
-        if (items == null)
-        {
-            return;
-        }
-
-        foreach (var i in items)
-        {
-            if (DefaultValue != null && Equals(i, DefaultValue.Value))
-            {
-                continue;
-            }
-
-            // e.NewItems 是非泛型 IList，元素是装箱的 KeyValuePair，
-            // 不能直接强转为 TValue，否则在 TValue 为类类型时会抛出 InvalidCastException
-            if (i is not KeyValuePair<TKey, TValue> kvp)
-            {
-                continue;
-            }
-
-            _dictionary[_newKey()] = kvp.Value;
-        }
-    }
-
-    /// <summary>
-    /// 把列表中移除的项从字典中同步移除。
-    /// </summary>
-    private void RemoveItemsFromDictionary(System.Collections.IList? items)
-    {
-        if (items == null)
-        {
-            return;
-        }
-
-        foreach (var i in items)
-        {
-            if (DefaultValue != null && Equals(i, DefaultValue.Value))
-            {
-                continue;
-            }
-
-            // 按键匹配删除：拿值去和装箱的 KeyValuePair 比较几乎恒为 false，
-            // 会导致从列表中删除的项无法同步到字典
-            if (i is not KeyValuePair<TKey, TValue> kvp)
-            {
-                continue;
-            }
-
-            if (_dictionary.Remove(kvp.Key))
-            {
-                continue;
-            }
-
-            // 通过列表新增的项在字典中使用的是生成的键，这里按值回退匹配
-            foreach (var k in _dictionary.Where(k => k.Value?.Equals(kvp.Value) ?? false))
-            {
-                _dictionary.Remove(k.Key);
-                break;
-            }
         }
     }
 

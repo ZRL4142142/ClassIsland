@@ -374,7 +374,7 @@ public class ProfileService : IProfileService, INotifyPropertyChanged
         var dow = today.DayOfWeek;
         var dayOffset = 0;
         var dd = today.Date - SettingsService.Settings.SingleWeekStartTime.Date;
-        var totalElapsedWeeks = (int)Math.Floor(dd.TotalDays / 7);
+        var dw = Math.Floor(dd.TotalDays / 7) + 1;
         foreach (var classPlan in classPlans)
         {
             var total = classPlan.TimeRule.WeekCountDivTotal;
@@ -384,27 +384,10 @@ public class ProfileService : IProfileService, INotifyPropertyChanged
                 continue;
             }
 
-            // 当前处于该轮换周期的第几周（1-based）。
-            // 与 LessonsService.GetCyclePositionsByDate() 保持一致，必须计入 MultiWeekRotationOffset。
-            var cycleOffset = SettingsService.Settings.MultiWeekRotationOffset.GetValueOrDefault(total);
-            var positionInCycle = (totalElapsedWeeks + cycleOffset) % total;
-            if (positionInCycle < 0)
-            {
-                positionInCycle += total;
-            }
-
-            var currentWeek = positionInCycle + 1;
-
-            // 不参与轮换的课表每周都生效
-            var divOffset = classPlan.TimeRule.WeekCountDiv == 0
-                ? 0
-                : (classPlan.TimeRule.WeekCountDiv + total - currentWeek) % total;
-            if (divOffset < 0)
-            {
-                divOffset += total;
-            }
-
+            // 保持上游原有的轮换周次计算方式
+            var w = (int)dw % total;
             var baseOffset = (int)(classPlan.TimeRule.WeekDay - dow);
+            var divOffset = (classPlan.TimeRule.WeekCountDiv + total - w) % total;
             var finalOffset = baseOffset + (divOffset * 7);
             if (finalOffset < 0)
             {
